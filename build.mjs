@@ -12,7 +12,7 @@ const key = await subtle.deriveKey({ name: "PBKDF2", salt, iterations: 3e5, hash
 const ct = new Uint8Array(await subtle.encrypt({ name: "AES-GCM", iv }, key, te.encode(apiKey)));
 
 const html = readFileSync("app.html", "utf8").replace("__ENC__", Buffer.concat([salt, iv, ct]).toString("base64"));
-const link = "https://itty.bitty.site/#mp/" + deflateSync(html, { level: 9 }).toString("base64").replace(/=+$/, "");
+const link = "https://itty.bitty.site/#PromptBooster/" + deflateSync(html, { level: 9 }).toString("base64").replace(/=+$/, "");
 
 mkdirSync("dist", { recursive: true });
 writeFileSync("dist/index.html", html);

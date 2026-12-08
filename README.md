@@ -1,4 +1,4 @@
-# mp — metaprompt
+# PromptBooster
 
 Turns a rough prompt into a better one, optionally blends rewrites from several models, then answers it with several models and blends the answers. One static HTML file (`app.html`), run from an [itty.bitty](https://itty.bitty.site) link. Calls go to OpenRouter.
 
