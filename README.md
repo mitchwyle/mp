@@ -1,0 +1,12 @@
+# mp — metaprompt
+
+Turns a rough prompt into a better one, optionally blends rewrites from several models, then answers it with several models and blends the answers. One static HTML file (`app.html`), run from an [itty.bitty](https://itty.bitty.site) link. Calls go to OpenRouter.
+
+The OpenRouter key is AES-GCM encrypted into the page; the password decrypts it in the browser (PBKDF2, 300k iterations). Use a strong password and set a credit limit on the key.
+
+Models: edit `W` (writer/blender) and `M` (fan-out list) at the top of the script in `app.html`.
+
+Build:
+
+    read -rs OPENROUTER_API_KEY; read -rs MP_PASSWORD; export OPENROUTER_API_KEY MP_PASSWORD
+    node build.mjs     # writes dist/index.html and dist/link.txt

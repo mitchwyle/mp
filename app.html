@@ -1,0 +1,45 @@
+<!doctype html><meta charset=utf-8><title>mp</title>
+<style>textarea{width:100%;height:8em}pre{white-space:pre-wrap;border-left:3px solid #888;padding-left:.5em}</style>
+<input id=pw type=password placeholder=password>
+<textarea id=q placeholder="your rough prompt"></textarea>
+<label><input id=r2 type=checkbox>multi-model refine</label>
+<label><input id=r3 type=checkbox checked>answer</label>
+<button id=go>Go</button>
+<div id=out></div>
+<script>
+const W="anthropic/claude-haiku-5.5",M=["anthropic/claude-haiku-5.5","google/gemini-3.5-flash-lite","x-ai/grok-4.3"],E="__ENC__",
+META=`You rewrite a user's rough prompt into a clear, complete prompt for an AI assistant. Rough prompts usually omit context: the author's purpose, the goal and desired end-state, expected outputs and their format, constraints, target audience, relevant background, and what success looks like. Infer the most plausible intent. State the assumptions you make inside the prompt, and where a choice materially changes the answer, ask the assistant to briefly cover the main options. Keep every specific the author gave. Do not answer the prompt. Output only the improved prompt.`,
+MIXP=`You are given a rough prompt and several rewritten versions of it. Merge the versions into one best prompt: keep every useful piece of context, assumption, constraint and output requirement; drop duplicates; resolve contradictions with the most plausible choice. Do not answer it. Output only the merged prompt.`,
+MIXA=`You are given a prompt and several AI responses to it. Write the single best response: combine their strongest correct points, drop errors and repetition, and briefly note any material disagreement. Output only the response.`,
+$=id=>document.getElementById(id);
+let K;
+async function key(){
+ if(K)return K;
+ const d=Uint8Array.from(atob(E),c=>c.charCodeAt(0)),s=crypto.subtle,
+ k=await s.deriveKey({name:"PBKDF2",salt:d.slice(0,16),iterations:3e5,hash:"SHA-256"},await s.importKey("raw",new TextEncoder().encode($("pw").value),"PBKDF2",0,["deriveKey"]),{name:"AES-GCM",length:256},0,["decrypt"]);
+ try{return K=new TextDecoder().decode(await s.decrypt({name:"AES-GCM",iv:d.slice(16,28)},k,d.slice(28)))}catch{throw Error("wrong password")}
+}
+async function ask(model,sys,user){
+ const r=await fetch("https://openrouter.ai/api/v1/chat/completions",{method:"POST",headers:{Authorization:"Bearer "+await key(),"Content-Type":"application/json"},body:JSON.stringify({model,max_tokens:4e3,messages:[{role:"system",content:sys},{role:"user",content:user}]})}),j=await r.json();
+ if(!r.ok)throw Error(j.error?.message||r.status);
+ return j.choices[0].message.content
+}
+function show(title,text){
+ const d=document.createElement("details");
+ d.open=1;d.innerHTML="<summary></summary><pre></pre>";
+ d.firstChild.textContent=title;d.lastChild.textContent=text;
+ $("out").append(d);return text
+}
+const all=(tag,sys,user)=>Promise.all(M.map(m=>ask(m,sys,user).then(t=>show(tag+m,t),e=>{show(tag+m+" failed",e.message)}))).then(a=>a.filter(Boolean)),
+pack=(head,outs)=>head+outs.map((o,i)=>`\n\n=== ${i+1} ===\n`+o).join("");
+$("go").onclick=async()=>{
+ const q=$("q").value;
+ $("out").innerHTML="";$("go").disabled=1;
+ try{
+  let p=show("1. improved prompt",await ask(W,META,q));
+  if($("r2").checked)p=show("2. blended prompt",await ask(W,MIXP,pack("Rough prompt:\n"+q,[p,...await all("2. ",META,q)])));
+  if($("r3").checked)show("3. blended answer",await ask(W,MIXA,pack("Prompt:\n"+p,await all("3. ","You are a helpful expert assistant.",p))))
+ }catch(e){show("error",e.message)}
+ $("go").disabled=0
+}
+</script>
