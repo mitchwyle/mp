@@ -16,7 +16,7 @@ label{display:flex;align-items:center;gap:.45rem;color:var(--mu);font-size:.92re
 input[type=checkbox]{accent-color:var(--ac);width:1.05rem;height:1.05rem;margin:0}
 button{margin-left:auto;font:600 1rem system-ui,sans-serif;color:#fff;background:linear-gradient(135deg,var(--ac),var(--ac2));border:0;border-radius:999px;padding:.75rem 1.7rem;cursor:pointer;box-shadow:0 6px 18px -6px color-mix(in srgb,var(--ac) 60%,transparent);transition:transform .1s,opacity .2s}
 button:hover{transform:translateY(-1px)}button:disabled{opacity:.55;cursor:wait;transform:none}
-#out{margin-top:2.5rem;display:grid;gap:1rem}
+#out,#ans{margin-top:2.5rem;display:grid;gap:1rem}#out:empty,#ans:empty{margin:0}
 details{background:var(--card);border:1px solid var(--ln);border-radius:14px;overflow:hidden;animation:in .3s ease-out}
 details.e{border-color:#d33}
 summary{padding:.85rem 1.1rem;cursor:pointer;font-weight:600;list-style:none;display:flex;gap:.6rem;align-items:baseline}
@@ -25,7 +25,7 @@ summary:before{content:"›";color:var(--ac);transition:transform .15s;display:i
 details[open] summary:before{transform:rotate(90deg)}
 summary i{font:400 .78rem ui-monospace,"SF Mono",Menlo,Consolas,monospace;color:var(--mu);font-style:normal}
 pre{margin:0;padding:0 1.1rem 1.1rem 2.2rem;white-space:pre-wrap;word-wrap:break-word;font:.95rem/1.65 system-ui,sans-serif}
-.qa{display:grid;gap:1rem;margin-top:2.5rem}.qa label{display:grid;gap:.4rem;color:var(--fg);font-size:1rem;cursor:auto;user-select:auto}.qa textarea{height:auto}.qa button{justify-self:end}
+.qa{display:grid;gap:1rem;margin-top:2.5rem}.qa label{display:grid;gap:.4rem;color:var(--fg);font-size:1rem;cursor:auto;user-select:auto}.qa textarea{height:auto}.qa button{justify-self:end}.qa .row{margin:0}.qa .row label{display:flex;color:var(--mu);font-size:.92rem;cursor:pointer}#p{height:12rem}
 @keyframes in{from{opacity:0;transform:translateY(6px)}}
 </style>
 <main>
@@ -35,11 +35,12 @@ pre{margin:0;padding:0 1.1rem 1.1rem 2.2rem;white-space:pre-wrap;word-wrap:break
 <input id=pw type=password placeholder=Password>
 <label><input id=r1 type=checkbox checked>Ask me questions first</label>
 <label><input id=r2 type=checkbox>Blend 3 rewrites</label>
-<label><input id=r3 type=checkbox checked>Answer with 3 models</label>
 <button id=go>Boost</button>
 </div>
 <form id=qa class=qa hidden></form>
 <div id=out></div>
+<form id=send class=qa hidden><label>Your boosted prompt — edit it if you like, then send it<textarea id=p></textarea></label><div class=row id=ms></div><button>Send to models</button></form>
+<div id=ans></div>
 </main>
 <script>
 const W="anthropic/claude-haiku-5.5",M=["anthropic/claude-haiku-5.5","google/gemini-3.5-flash-lite","x-ai/grok-4.3"],E="__ENC__",
@@ -48,7 +49,7 @@ ASK=`You help the author of a rough prompt clarify it before it is rewritten for
 MIXP=`You are given a rough prompt and several rewritten versions of it. Merge the versions into one best prompt: keep every useful piece of context, assumption, constraint and output requirement; drop duplicates; resolve contradictions with the most plausible choice. Do not answer it. Output only the merged prompt.`,
 MIXA=`You are given a prompt and several AI responses to it. Write the single best response: combine their strongest correct points, drop errors and repetition, and briefly note any material disagreement. Output only the response.`,
 $=id=>document.getElementById(id);
-let K;
+let K,O;
 async function key(){
  if(K)return K;
  const d=Uint8Array.from(atob(E),c=>c.charCodeAt(0)),s=crypto.subtle,
@@ -64,9 +65,9 @@ function show(title,text,sub="",err){
  const d=document.createElement("details");
  d.open=!sub||err;if(err)d.className="e";d.innerHTML="<summary><i></i></summary><pre></pre>";
  d.firstChild.prepend(title);d.firstChild.lastChild.textContent=sub;d.lastChild.textContent=text;
- $("out").append(d);return text
+ (O||$("out")).append(d);return text
 }
-const all=(tag,sys,user)=>Promise.all(M.map(m=>ask(m,sys,user).then(t=>show(tag,t,m),e=>{show(tag+" failed",e.message,m,1)}))).then(a=>a.filter(Boolean)),
+const all=(ms,tag,sys,user)=>Promise.all(ms.map(m=>ask(m,sys,user).then(t=>show(tag,t,m),e=>{show(tag+" failed",e.message,m,1)}))).then(a=>a.filter(Boolean)),
 pack=(head,outs)=>head+outs.map((o,i)=>`\n\n=== ${i+1} ===\n`+o).join("");
 async function run(label,f){
  const g=$("go"),bs=document.querySelectorAll("button");bs.forEach(b=>b.disabled=1);g.textContent=label;
@@ -74,14 +75,23 @@ async function run(label,f){
  bs.forEach(b=>b.disabled=0);g.textContent="Boost"
 }
 async function boost(q){
- $("out").innerHTML="";
- let p=show("Improved prompt",await ask(W,META,q));
- if($("r2").checked)p=show("Blended prompt",await ask(W,MIXP,pack("Rough prompt:\n"+q,[p,...await all("Rewrite",META,q)])));
- if($("r3").checked)show("Blended answer",await ask(W,MIXA,pack("Prompt:\n"+p,await all("Answer","You are a helpful expert assistant.",p))))
+ O=$("out");O.innerHTML=$("ans").innerHTML="";$("send").hidden=1;
+ let p=await ask(W,META,q);
+ if($("r2").checked)p=await ask(W,MIXP,pack("Rough prompt:\n"+q,[show("Rewrite",p,W),...await all(M,"Rewrite",META,q)]));
+ $("p").value=p;$("send").hidden=0;$("p").focus()
 }
+M.forEach(m=>{const l=document.createElement("label");l.innerHTML="<input type=checkbox checked>";l.firstChild.value=m;l.append(m);$("ms").append(l)});
+$("send").onsubmit=e=>{e.preventDefault();run("Asking…",async()=>{
+ const p=$("p").value.trim(),ms=[...$("ms").querySelectorAll(":checked")].map(c=>c.value);
+ O=$("ans");O.innerHTML="";
+ if(!p)throw Error("the prompt is empty");
+ if(!ms.length)throw Error("pick at least one model");
+ const a=await all(ms,"Answer","You are a helpful expert assistant.",p);
+ if(a.length>1)show("Blended answer",await ask(W,MIXA,pack("Prompt:\n"+p,a)));else O.querySelectorAll("details").forEach(d=>d.open=1)
+})};
 $("go").onclick=()=>run("Thinking…",async()=>{
  const q=$("q").value,f=$("qa");
- $("out").innerHTML="";f.hidden=1;
+ O=$("out");O.innerHTML=$("ans").innerHTML="";f.hidden=$("send").hidden=1;
  if(!$("r1").checked)return boost(q);
  const qs=(await ask(W,ASK,q)).split("\n").map(s=>s.replace(/^\s*(\d+[.)]|[-*•])\s*/,"").trim()).filter(Boolean);
  if(!qs.length)return boost(q);

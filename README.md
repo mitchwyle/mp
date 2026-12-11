@@ -6,7 +6,12 @@ The OpenRouter key is AES-GCM encrypted into the page; the password decrypts it 
 
 Models: edit `W` (writer/blender) and `M` (fan-out list) at the top of the script in `app.html`.
 
-Build:
+Deploy: every push to `main` builds the page and publishes it to GitHub Pages (`.github/workflows/pages.yml`), at https://mitchwyle.github.io/mp/. The key and password come from repo secrets:
+
+    gh secret set OPENROUTER_API_KEY
+    gh secret set MP_PASSWORD
+
+Local build:
 
     read -rs OPENROUTER_API_KEY; read -rs MP_PASSWORD; export OPENROUTER_API_KEY MP_PASSWORD
     node build.mjs     # writes dist/index.html and dist/link.txt
