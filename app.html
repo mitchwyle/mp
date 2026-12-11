@@ -25,6 +25,7 @@ summary:before{content:"›";color:var(--ac);transition:transform .15s;display:i
 details[open] summary:before{transform:rotate(90deg)}
 summary i{font:400 .78rem ui-monospace,"SF Mono",Menlo,Consolas,monospace;color:var(--mu);font-style:normal}
 pre{margin:0;padding:0 1.1rem 1.1rem 2.2rem;white-space:pre-wrap;word-wrap:break-word;font:.95rem/1.65 system-ui,sans-serif}
+.qa{display:grid;gap:1rem;margin-top:2.5rem}.qa label{display:grid;gap:.4rem;color:var(--fg);font-size:1rem;cursor:auto;user-select:auto}.qa textarea{height:auto}.qa button{justify-self:end}
 @keyframes in{from{opacity:0;transform:translateY(6px)}}
 </style>
 <main>
@@ -32,15 +33,18 @@ pre{margin:0;padding:0 1.1rem 1.1rem 2.2rem;white-space:pre-wrap;word-wrap:break
 <textarea id=q placeholder="Type a rough prompt…"></textarea>
 <div class=row>
 <input id=pw type=password placeholder=Password>
+<label><input id=r1 type=checkbox checked>Ask me questions first</label>
 <label><input id=r2 type=checkbox>Blend 3 rewrites</label>
 <label><input id=r3 type=checkbox checked>Answer with 3 models</label>
 <button id=go>Boost</button>
 </div>
+<form id=qa class=qa hidden></form>
 <div id=out></div>
 </main>
 <script>
 const W="anthropic/claude-haiku-5.5",M=["anthropic/claude-haiku-5.5","google/gemini-3.5-flash-lite","x-ai/grok-4.3"],E="__ENC__",
-META=`You rewrite a user's rough prompt into a clear, complete prompt for an AI assistant. Rough prompts usually omit context: the author's purpose, the goal and desired end-state, expected outputs and their format, constraints, target audience, relevant background, and what success looks like. Infer the most plausible intent. State the assumptions you make inside the prompt, and where a choice materially changes the answer, ask the assistant to briefly cover the main options. Keep every specific the author gave. Do not answer the prompt. Output only the improved prompt.`,
+META=`You rewrite a user's rough prompt into a clear, complete prompt for an AI assistant. Rough prompts usually omit context: the author's purpose, the goal and desired end-state, expected outputs and their format, constraints, target audience, relevant background, and what success looks like. If the author answered clarifying questions, treat those answers as authoritative and build the prompt around them. For anything still unclear, infer the most plausible intent and state those assumptions inside the prompt, and where a choice materially changes the answer, ask the assistant to briefly cover the main options. Keep every specific the author gave. Do not answer the prompt. Output only the improved prompt.`,
+ASK=`You help the author of a rough prompt clarify it before it is rewritten for an AI assistant. Write the questions whose answers you need to write an excellent prompt: what exactly they want, why they want it, the purpose, the intended result or outcome, the ultimate goal, their motivation, relevant context and background, constraints, and the audience. Ask only about what the rough prompt leaves unclear, most important first, at most 7. Keep each question short, in plain language, answerable in a sentence or two. Output only the questions, one per line, no numbering.`,
 MIXP=`You are given a rough prompt and several rewritten versions of it. Merge the versions into one best prompt: keep every useful piece of context, assumption, constraint and output requirement; drop duplicates; resolve contradictions with the most plausible choice. Do not answer it. Output only the merged prompt.`,
 MIXA=`You are given a prompt and several AI responses to it. Write the single best response: combine their strongest correct points, drop errors and repetition, and briefly note any material disagreement. Output only the response.`,
 $=id=>document.getElementById(id);
@@ -64,14 +68,27 @@ function show(title,text,sub="",err){
 }
 const all=(tag,sys,user)=>Promise.all(M.map(m=>ask(m,sys,user).then(t=>show(tag,t,m),e=>{show(tag+" failed",e.message,m,1)}))).then(a=>a.filter(Boolean)),
 pack=(head,outs)=>head+outs.map((o,i)=>`\n\n=== ${i+1} ===\n`+o).join("");
-$("go").onclick=async()=>{
- const q=$("q").value,g=$("go");
- $("out").innerHTML="";g.disabled=1;g.textContent="Boosting…";
- try{
-  let p=show("Improved prompt",await ask(W,META,q));
-  if($("r2").checked)p=show("Blended prompt",await ask(W,MIXP,pack("Rough prompt:\n"+q,[p,...await all("Rewrite",META,q)])));
-  if($("r3").checked)show("Blended answer",await ask(W,MIXA,pack("Prompt:\n"+p,await all("Answer","You are a helpful expert assistant.",p))))
- }catch(e){show("Error",e.message,"",1)}
- g.disabled=0;g.textContent="Boost"
+async function run(label,f){
+ const g=$("go"),bs=document.querySelectorAll("button");bs.forEach(b=>b.disabled=1);g.textContent=label;
+ try{await f()}catch(e){show("Error",e.message,"",1)}
+ bs.forEach(b=>b.disabled=0);g.textContent="Boost"
 }
+async function boost(q){
+ $("out").innerHTML="";
+ let p=show("Improved prompt",await ask(W,META,q));
+ if($("r2").checked)p=show("Blended prompt",await ask(W,MIXP,pack("Rough prompt:\n"+q,[p,...await all("Rewrite",META,q)])));
+ if($("r3").checked)show("Blended answer",await ask(W,MIXA,pack("Prompt:\n"+p,await all("Answer","You are a helpful expert assistant.",p))))
+}
+$("go").onclick=()=>run("Thinking…",async()=>{
+ const q=$("q").value,f=$("qa");
+ $("out").innerHTML="";f.hidden=1;
+ if(!$("r1").checked)return boost(q);
+ const qs=(await ask(W,ASK,q)).split("\n").map(s=>s.replace(/^\s*(\d+[.)]|[-*•])\s*/,"").trim()).filter(Boolean);
+ if(!qs.length)return boost(q);
+ f.innerHTML=qs.map(()=>"<label><span></span><textarea rows=2></textarea></label>").join("")+"<button>Build prompt</button>";
+ const ts=f.querySelectorAll("textarea");
+ f.querySelectorAll("span").forEach((s,i)=>s.textContent=qs[i]);
+ f.onsubmit=e=>{e.preventDefault();run("Boosting…",()=>boost(q+"\n\nThe author answered these clarifying questions:\n\n"+qs.map((t,i)=>`Q: ${t}\nA: ${ts[i].value.trim()||"(no answer)"}`).join("\n\n")))};
+ f.hidden=0;ts[0].focus()
+})
 </script>

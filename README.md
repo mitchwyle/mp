@@ -1,6 +1,6 @@
 # PromptBooster
 
-Turns a rough prompt into a better one, optionally blends rewrites from several models, then answers it with several models and blends the answers. One static HTML file (`app.html`), run from an [itty.bitty](https://itty.bitty.site) link. Calls go to OpenRouter.
+Asks the author clarifying questions about a rough prompt (what, why, purpose, outcome, goal, context, constraints, audience), turns the prompt plus answers into a better one, optionally blends rewrites from several models, then answers it with several models and blends the answers. One static HTML file (`app.html`), run from an [itty.bitty](https://itty.bitty.site) link. Calls go to OpenRouter.
 
 The OpenRouter key is AES-GCM encrypted into the page; the password decrypts it in the browser (PBKDF2, 300k iterations). Use a strong password and set a credit limit on the key.
 
