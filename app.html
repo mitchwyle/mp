@@ -98,7 +98,7 @@ $("go").onclick=()=>run("Thinking…",async()=>{
  f.innerHTML=qs.map(()=>"<label><span></span><textarea rows=2></textarea></label>").join("")+"<button>Build prompt</button>";
  const ts=f.querySelectorAll("textarea");
  f.querySelectorAll("span").forEach((s,i)=>s.textContent=qs[i]);
- f.onsubmit=e=>{e.preventDefault();run("Boosting…",()=>boost(q+"\n\nThe author answered these clarifying questions:\n\n"+qs.map((t,i)=>`Q: ${t}\nA: ${ts[i].value.trim()||"(no answer)"}`).join("\n\n")))};
+ f.onsubmit=e=>{e.preventDefault();run("Boosting.",()=>boost(q+"\n\nThe author answered these clarifying questions:\n\n"+qs.map((t,i)=>`Q: ${t}\nA: ${ts[i].value.trim()||"(no answer)"}`).join("\n\n")))};
  f.hidden=0;ts[0].focus()
 })
 </script>
